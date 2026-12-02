@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.2.13] - 2026-12-02
+
+### Added
+- Optional `wake_word_cutoff` / `wake_word_window` substitutions to tune a (custom) wake word model; empty = manifest values as before.
+
 ## [2.2.12] - 2026-10-20
 
 ### Fixed

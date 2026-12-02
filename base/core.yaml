@@ -21,7 +21,13 @@ substitutions:
   ha_base_url: "http://homeassistant.local:8123"
   player_entity: media_player.voice_knob_player
   # On-device wake word. Built-in models: alexa, okay_nabu, hey_jarvis, hey_mycroft.
+  # A custom model works too: a URL or local path to its manifest .json.
   wake_word: "alexa"
+  # Optional wake word tuning. Empty = use the model's own manifest values (default).
+  # wake_word_cutoff: detection threshold 0-1 (e.g. 0.97); higher = fewer false wakes, less sensitive.
+  # wake_word_window: sliding window size in frames (e.g. 5); higher = needs a longer match.
+  wake_word_cutoff: ""
+  wake_word_window: ""
   # Entities for the home screen (toggle each in Settings -> Home). Change if different.
   weather_entity: weather.home
   room_temp_entity: sensor.room_temperature
@@ -462,7 +468,9 @@ micro_wake_word:
   microphone: i2s_microphone
   vad:
   models:
-    - model: ${wake_word}
+    # Same as `- model: ${wake_word}`, plus probability_cutoff / sliding_window_size only when
+    # wake_word_cutoff / wake_word_window are set (left out = the manifest's values apply).
+    - "${ dict([['model', wake_word]] + ([['probability_cutoff', wake_word_cutoff|float]] if wake_word_cutoff else []) + ([['sliding_window_size', wake_word_window|int]] if wake_word_window else [])) }"
   on_wake_word_detected:
     - lambda: |-
         id(g_va_active) = true;

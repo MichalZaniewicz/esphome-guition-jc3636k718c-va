@@ -21,8 +21,12 @@ substitutions:
   # For album art: base URL of your HA + the media_player entity
   ha_base_url: "http://homeassistant.local:8123"
   player_entity: media_player.voice_knob_player
-  # On-device wake word. Built-in models: alexa, okay_nabu, hey_jarvis, hey_mycroft.
+  # On-device wake word. Built-in models: alexa, okay_nabu, hey_jarvis, hey_mycroft,
+  # or a URL / local path to a custom model's manifest .json.
   wake_word: "alexa"
+  # Optional tuning (mostly for custom models). Leave out = the model's manifest values.
+  # wake_word_cutoff: "0.97"   # threshold 0-1; higher = fewer false wakes, less sensitive
+  # wake_word_window: "5"      # sliding window in frames; higher = needs a longer match
   # Home screen (weather + room climate). Change to your entities.
   weather_entity: weather.home
   room_temp_entity: sensor.room_temperature
