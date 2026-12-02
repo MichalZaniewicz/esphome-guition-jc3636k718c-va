@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.2.15] - 2026-12-02
+
+### Changed
+- Thermostat: on/off now takes two taps (first shows "Tap again to turn off" for ~3 s), so a stray tap or swipe can't switch the heating off (#10).
+
 ## [2.2.14] - 2026-12-02
 
 ### Added

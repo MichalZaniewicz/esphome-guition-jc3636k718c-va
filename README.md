@@ -61,7 +61,7 @@ https://github.com/user-attachments/assets/7a49c788-a0b8-4900-b894-ac61022430d0
 | <img src="assets/screens/player.png" width="170"> | **Player**<br>Album art, title & artist, prev / play-pause / next and a progress bar. Auto-shows when playback starts. |
 | <img src="assets/screens/controls.png" width="170"> | **Control tiles** (swipe up)<br>Four configurable tiles toggling any HA entity; each has its own icon and label, and the colour follows the live on/off state. |
 | <img src="assets/screens/weather.png" width="170"> | **Weather**<br>A 7-day dial; turn the knob to scroll days. Animated condition icon, colour-coded temperature, and a glow that slides to the selected day. |
-| <img src="assets/screens/thermostat.png" width="170"> | **Thermostat**<br>A dial for a `climate.*` entity; the knob sets the target (a head-dot rides the gauge), tap toggles on/off. The whole arc is colour-coded by action - heating / cooling / idle / off. |
+| <img src="assets/screens/thermostat.png" width="170"> | **Thermostat**<br>A dial for a `climate.*` entity; the knob sets the target (a head-dot rides the gauge), tap twice to toggle on/off. The whole arc is colour-coded by action - heating / cooling / idle / off. |
 | <img src="assets/screens/sensors.png" width="170"> | **Sensors**<br>A glance of 1-6 configurable Home Assistant entities, shown big one at a time; turn the knob to cycle (dots show the position). Each gets its own accent colour. Any entity, pulled straight from HA. |
 | <img src="assets/screens/timer.png" width="170"> | **Timer**<br>Set by knob or voice; big countdown with a colour-coded depleting ring (green → amber → red) and a head-dot, SET / RUNNING / PAUSED status, pause/stop, and a fancy alarm screen when it finishes. |
 | <img src="assets/screens/cool-cars.png" width="170"> | **Cool Cars**<br>A lane-racing arcade game - the knob steers, dodge traffic and grab coins. |
@@ -144,7 +144,7 @@ base/                      # pulled as a remote package at compile time (no need
     snake.yaml             #   "Snake 360" game (knob steers)
     knobuss.yaml           #   "Knobuss" game (Gyruss-style tube shooter, knob aims)
     weather.yaml           #   weather (today + 7-day radial dial)
-    thermostat.yaml        #   thermostat (climate.* dial; knob sets target, tap on/off)
+    thermostat.yaml        #   thermostat (climate.* dial; knob sets target, double tap on/off)
     sensors.yaml           #   sensors glance (1-6 HA entities, knob cycles)
     ext-media-player.yaml  #   external media player (any device with HA button entities; knob = volume)
     demo.yaml              #   commented example screen
