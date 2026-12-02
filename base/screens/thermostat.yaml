@@ -5,8 +5,9 @@
 #   * "now ..." = the current room temperature; "RH ..%" = humidity (if the entity has it).
 #   * top label + the target colour show the action: heating (orange) / cooling (blue) /
 #     idle (teal) / off (grey). Bottom chip = the HVAC mode.
-#   * TAP twice to toggle the climate on/off: the first tap arms it ("Tap again to turn off"
-#     for ~3 s), the second sends it. A stray tap or a swipe read as a tap does nothing.
+#   * TAP twice to toggle the climate on/off: the first tap opens a confirm overlay (power
+#     disc + a 3 s countdown ring), the second sends it. A stray tap or a swipe read as a tap
+#     only shows the overlay, which fades out on its own; turning the knob cancels it.
 #
 # Set ${climate_entity} in your config. Remove this screen by dropping the file from the
 # package "files:" list.
@@ -16,6 +17,13 @@ esphome:
     - priority: 655
       then:
         - lambda: 'id(g_present)[7] = true;'   # register the thermostat screen
+
+font:
+  - file: "https://github.com/Templarian/MaterialDesign-Webfont/raw/v7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: th_icon_power
+    size: 64
+    bpp: 4
+    glyphs: [ "\U000F0425" ]   # mdi-power
 
 globals:
   - id: g_th_cur        # current temperature (-127 = no reading yet)
@@ -73,6 +81,64 @@ script:
             entity_id: ${climate_entity}
             temperature: !lambda 'char b[8]; snprintf(b, sizeof(b), "%.1f", id(g_th_target)); return std::string(b);'
       - lambda: 'id(g_th_pending) = false;'
+  # Confirm overlay: fill it for the pending action (on = teal, off = red) and fade it in.
+  - id: th_cf_show
+    then:
+      - script.stop: th_cf_done
+      - lambda: |-
+          std::string m = id(g_th_mode), a = id(g_th_action);
+          bool on = (m == "off");
+          lv_color_t acc = lv_color_hex(on ? 0x2FE6CF : 0xFF5A4E);
+          lv_obj_set_style_arc_color(id(th_cf_ring), acc, LV_PART_INDICATOR);
+          lv_arc_set_value(id(th_cf_ring), 1000);
+          lv_obj_set_style_bg_color(id(th_cf_disc), lv_color_hex(on ? 0x0C2624 : 0x2A1216), 0);
+          lv_obj_set_style_border_color(id(th_cf_disc), acc, 0);
+          lv_obj_set_style_border_opa(id(th_cf_disc), LV_OPA_50, 0);
+          lv_obj_set_style_shadow_color(id(th_cf_disc), acc, 0);
+          lv_obj_set_style_text_color(id(th_cf_icon), acc, 0);
+          const char *t = "Turn off?";
+          if (on) t = "Turn on?";
+          else if (a.find("heat") != std::string::npos || (a.empty() && m == "heat")) t = "Turn heating off?";
+          else if (a.find("cool") != std::string::npos || (a.empty() && m == "cool")) t = "Turn cooling off?";
+          lv_label_set_text(id(th_cf_title), t);
+          lv_label_set_text(id(th_cf_hint), "Tap again to confirm");
+          lv_obj_t *o = id(th_cf);
+          lv_anim_delete(o, nullptr);
+          lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_fade_in(o, 160, 0);
+  # Fade the overlay out, then hide it (no-op if already hidden).
+  - id: th_cf_hide
+    then:
+      - lambda: |-
+          lv_obj_t *o = id(th_cf);
+          lv_anim_delete(o, nullptr);
+          if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+          lv_anim_t an;
+          lv_anim_init(&an);
+          lv_anim_set_var(&an, o);
+          lv_anim_set_values(&an, lv_obj_get_style_opa(o, LV_PART_MAIN), LV_OPA_TRANSP);
+          lv_anim_set_duration(&an, 200);
+          lv_anim_set_exec_cb(&an, [](void *v, int32_t x) { lv_obj_set_style_opa((lv_obj_t *) v, (lv_opa_t) x, 0); });
+          lv_anim_set_completed_cb(&an, [](lv_anim_t *) {
+            lv_obj_add_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_style_opa(id(th_cf), LV_OPA_COVER, 0);
+          });
+          lv_anim_start(&an);
+  # Second tap landed: flood the disc with the accent ("Turning off"), hold, then fade away.
+  - id: th_cf_done
+    mode: restart
+    then:
+      - lambda: |-
+          bool on = (id(g_th_mode) == "off");
+          lv_color_t acc = lv_color_hex(on ? 0x2FE6CF : 0xFF5A4E);
+          lv_arc_set_value(id(th_cf_ring), 1000);
+          lv_obj_set_style_bg_color(id(th_cf_disc), acc, 0);
+          lv_obj_set_style_border_opa(id(th_cf_disc), LV_OPA_COVER, 0);
+          lv_obj_set_style_text_color(id(th_cf_icon), lv_color_hex(0x0B1020), 0);
+          lv_label_set_text(id(th_cf_title), on ? "Turning on" : "Turning off");
+          lv_label_set_text(id(th_cf_hint), "");
+      - delay: 700ms
+      - script.execute: th_cf_hide
   # Redraws the dial from the state globals.
   - id: th_render
     then:
@@ -109,8 +175,6 @@ script:
           id: th_action
           text: !lambda |-
             std::string m = id(g_th_mode), a = id(g_th_action);
-            if (id(g_th_arm_until) != 0)
-              return std::string(m == "off" ? "Tap again to turn on" : "Tap again to turn off");
             if (m == "off" || m.empty()) return std::string("OFF");
             if (a.find("heat") != std::string::npos || (a.empty() && m == "heat")) return std::string("HEATING");
             if (a.find("cool") != std::string::npos || (a.empty() && m == "cool")) return std::string("COOLING");
@@ -144,9 +208,6 @@ script:
                         - lvgl.label.update: { id: th_action, text_color: 0x9FC7BE }
                         - lvgl.label.update: { id: th_target, text_color: 0xFFFFFF }
                         - lvgl.arc.update: { id: th_arc, indicator: { arc_color: 0x2FE6CF } }
-      - if:   # armed on/off: hint in white so it stands out from the action colours
-          condition: { lambda: 'return id(g_th_arm_until) != 0;' }
-          then: [ lvgl.label.update: { id: th_action, text_color: 0xFFFFFF } ]
       - lambda: |-      # position the target head-dot on the gauge
           float r = id(g_th_max) - id(g_th_min);
           float p = (r > 0) ? 100.0f * (id(g_th_target) - id(g_th_min)) / r : 0.0f;
@@ -216,7 +277,7 @@ interval:
       - if:
           condition: { lambda: 'return id(g_nav_req) && id(g_base)==7;' }
           then:
-            - lambda: 'id(g_nav_req) = false; id(g_knob_capture) = true; id(g_th_lasttap) = id(g_tap_seq); id(g_th_arm_until) = 0;'
+            - lambda: 'id(g_nav_req) = false; id(g_knob_capture) = true; id(g_th_lasttap) = id(g_tap_seq); id(g_th_arm_until) = 0; lv_anim_delete(id(th_cf), nullptr); lv_obj_add_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN); lv_obj_set_style_opa(id(th_cf), LV_OPA_COVER, 0);'
             - if: { condition: { lambda: 'return id(g_nav_anim)==0;' }, then: [lvgl.page.show: { id: page_thermostat, animation: move_left,   time: 250ms }] }
             - if: { condition: { lambda: 'return id(g_nav_anim)==1;' }, then: [lvgl.page.show: { id: page_thermostat, animation: move_right,  time: 250ms }] }
             - if: { condition: { lambda: 'return id(g_nav_anim)==2;' }, then: [lvgl.page.show: { id: page_thermostat, animation: move_top,    time: 250ms }] }
@@ -234,7 +295,11 @@ interval:
                 if (id(g_th_target) < id(g_th_min)) id(g_th_target) = id(g_th_min);
                 if (id(g_th_target) > id(g_th_max)) id(g_th_target) = id(g_th_max);
                 id(g_th_pending) = true;
-                id(g_th_arm_until) = 0;   // turning the knob cancels an armed on/off
+            - if:   # turning the knob cancels an armed on/off
+                condition: { lambda: 'return id(g_th_arm_until) != 0;' }
+                then:
+                  - lambda: 'id(g_th_arm_until) = 0;'
+                  - script.execute: th_cf_hide
             - script.execute: th_commit
             - script.execute: th_render
       - if:
@@ -245,8 +310,10 @@ interval:
                 condition: { lambda: 'return id(g_th_arm_until) == 0;' }
                 then:
                   - lambda: 'id(g_th_arm_until) = millis() + 3000; if (id(g_th_arm_until) == 0) id(g_th_arm_until) = 1;'
+                  - script.execute: th_cf_show
                 else:
                   - lambda: 'id(g_th_arm_until) = 0;'
+                  - script.execute: th_cf_done
                   - if:
                       condition: { lambda: 'return id(g_th_mode) == "off";' }
                       then:
@@ -259,12 +326,21 @@ interval:
                             action: climate.turn_off
                             data:
                               entity_id: ${climate_entity}
-            - script.execute: th_render
-      - if:   # armed but no second tap in time -> back to the normal label
-          condition: { lambda: 'return id(g_th_arm_until) != 0 && (int32_t) (millis() - id(g_th_arm_until)) >= 0;' }
+  # Confirm countdown: drain the ring smoothly; timed out (or left the screen) -> close.
+  - interval: 40ms
+    then:
+      - if:
+          condition: { lambda: 'return id(g_th_arm_until) != 0;' }
           then:
-            - lambda: 'id(g_th_arm_until) = 0;'
-            - script.execute: th_render
+            - lambda: |-
+                int32_t left = (int32_t) (id(g_th_arm_until) - millis());
+                if (left < 0) left = 0;
+                lv_arc_set_value(id(th_cf_ring), left / 3);   // 3000 ms -> 1000..0
+            - if:
+                condition: { lambda: 'return id(g_base) != 7 || (int32_t) (millis() - id(g_th_arm_until)) >= 0;' }
+                then:
+                  - lambda: 'id(g_th_arm_until) = 0;'
+                  - script.execute: th_cf_hide
 
 lvgl:
   pages:
@@ -319,3 +395,61 @@ lvgl:
         - label: { id: th_cur, align: CENTER, y: 30, text: "now --", text_font: font_med, text_color: 0x9FC7BE }
         - label: { id: th_hum, align: CENTER, y: 58, text: "", text_font: font_artist, text_color: 0x3FA9D6, hidden: true }
         - label: { id: th_mode, align: CENTER, y: 92, text: "", text_font: font_artist, text_color: 0xCFEAE4 }
+        # Two-tap on/off confirm overlay (filled + shown by th_cf_show). Last = drawn on top.
+        - obj:
+            id: th_cf
+            align: CENTER
+            width: 360
+            height: 360
+            radius: 180
+            bg_color: 0x05080F
+            bg_opa: 90%
+            border_width: 0
+            pad_all: 0
+            clickable: false
+            scrollable: false
+            hidden: true
+            widgets:
+              - arc:   # countdown ring: drains over the 3 s window, from 12 o'clock
+                  id: th_cf_ring
+                  align: CENTER
+                  y: -20
+                  width: 200
+                  height: 200
+                  adjustable: false
+                  clickable: false
+                  min_value: 0
+                  max_value: 1000
+                  value: 1000
+                  rotation: 270
+                  start_angle: 0
+                  end_angle: 360
+                  arc_width: 5
+                  arc_color: 0x1B2740
+                  arc_rounded: true
+                  indicator:
+                    arc_color: 0xFF5A4E
+                    arc_width: 5
+                    arc_rounded: true
+              - obj:   # power disc
+                  id: th_cf_disc
+                  align: CENTER
+                  y: -20
+                  width: 160
+                  height: 160
+                  radius: 80
+                  bg_color: 0x2A1216
+                  bg_opa: COVER
+                  border_width: 2
+                  border_color: 0xFF5A4E
+                  border_opa: 50%
+                  shadow_color: 0xFF5A4E
+                  shadow_width: 36
+                  shadow_opa: 30%
+                  pad_all: 0
+                  clickable: false
+                  scrollable: false
+                  widgets:
+                    - label: { id: th_cf_icon, align: CENTER, text: "\U000F0425", text_font: th_icon_power, text_color: 0xFF5A4E }
+              - label: { id: th_cf_title, align: CENTER, y: 100, text: "", text_font: font_med, text_color: 0xFFFFFF }
+              - label: { id: th_cf_hint, align: CENTER, y: 128, text: "", text_font: font_artist, text_color: 0x8A97B0 }
