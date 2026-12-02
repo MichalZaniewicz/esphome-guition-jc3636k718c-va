@@ -27,6 +27,9 @@ substitutions:
   # Optional tuning (mostly for custom models). Leave out = the model's manifest values.
   # wake_word_cutoff: "0.97"   # threshold 0-1; higher = fewer false wakes, less sensitive
   # wake_word_window: "5"      # sliding window in frames; higher = needs a longer match
+  # Optional second wake word, e.g. for a second language. In HA set "Wake word 2" and
+  # "Assistant 2" on the device page. Tune it with wake_word_2_cutoff / wake_word_2_window.
+  # wake_word_2: "hey_jarvis"
   # Home screen (weather + room climate). Change to your entities.
   weather_entity: weather.home
   room_temp_entity: sensor.room_temperature

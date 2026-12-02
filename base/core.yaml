@@ -28,6 +28,11 @@ substitutions:
   # wake_word_window: sliding window size in frames (e.g. 5); higher = needs a longer match.
   wake_word_cutoff: ""
   wake_word_window: ""
+  # Optional second wake word (same forms as wake_word). Empty = off (default). In HA, set
+  # "Wake word" / "Wake word 2" on the device page; "Assistant 2" then runs for the second one.
+  wake_word_2: ""
+  wake_word_2_cutoff: ""
+  wake_word_2_window: ""
   # Entities for the home screen (toggle each in Settings -> Home). Change if different.
   weather_entity: weather.home
   room_temp_entity: sensor.room_temperature
@@ -379,6 +384,7 @@ voice_assistant:
   id: va
   microphone: i2s_microphone
   speaker: announcement_resampling_speaker   # TTS via the announcement channel (ducks the music)
+  micro_wake_word: mww   # exposes the models to HA (wake word pickers on the device page)
   noise_suppression_level: 2
   auto_gain: 31dBFS
   volume_multiplier: 2.0
@@ -465,12 +471,13 @@ voice_assistant:
 # WAKE WORD on-device (built-in micro_wake_word, no external component; model = ${wake_word})
 ###############################################################################
 micro_wake_word:
+  id: mww
   microphone: i2s_microphone
   vad:
-  models:
-    # Same as `- model: ${wake_word}`, plus probability_cutoff / sliding_window_size only when
-    # wake_word_cutoff / wake_word_window are set (left out = the manifest's values apply).
-    - "${ dict([['model', wake_word]] + ([['probability_cutoff', wake_word_cutoff|float]] if wake_word_cutoff else []) + ([['sliding_window_size', wake_word_window|int]] if wake_word_window else [])) }"
+  # Same as `- model: ${wake_word}` (id ww_1), plus probability_cutoff / sliding_window_size only
+  # when wake_word_cutoff / wake_word_window are set (left out = the manifest's values apply).
+  # A second model (id ww_2) is added only when wake_word_2 is set, tuned the same way.
+  models: "${ [dict([['id', 'ww_1'], ['model', wake_word]] + ([['probability_cutoff', wake_word_cutoff|float]] if wake_word_cutoff else []) + ([['sliding_window_size', wake_word_window|int]] if wake_word_window else []))] + ([dict([['id', 'ww_2'], ['model', wake_word_2]] + ([['probability_cutoff', wake_word_2_cutoff|float]] if wake_word_2_cutoff else []) + ([['sliding_window_size', wake_word_2_window|int]] if wake_word_2_window else []))] if wake_word_2 else []) }"
   on_wake_word_detected:
     - lambda: |-
         id(g_va_active) = true;
@@ -488,7 +495,9 @@ micro_wake_word:
               id: media_player_speaker
               media_file: wake_sound
               announcement: true
+    # Pass the phrase so HA runs the matching assistant ("Assistant 2" for "Wake word 2")
     - voice_assistant.start:
+        wake_word: !lambda 'return wake_word;'
     - script.execute: ring_update
 
 # Knob - volume handling is in the `binary_sensor` section (two directional pulses).

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.2.14] - 2026-12-02
+
+### Added
+- Optional second wake word (`wake_word_2`, plus `wake_word_2_cutoff` / `wake_word_2_window`); HA runs "Assistant 2" for it.
+
+### Fixed
+- Wake word pickers on the HA device page were greyed out (`voice_assistant` wasn't linked to `micro_wake_word`).
+
 ## [2.2.13] - 2026-12-02
 
 ### Added
