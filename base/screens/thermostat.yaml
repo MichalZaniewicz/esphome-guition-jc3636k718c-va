@@ -7,7 +7,7 @@
 #     idle (teal) / off (grey). Bottom chip = the HVAC mode.
 #   * TAP twice to toggle the climate on/off: the first tap opens a confirm overlay (power
 #     disc + a 3 s countdown ring), the second sends it. A stray tap or a swipe read as a tap
-#     only shows the overlay, which fades out on its own; turning the knob cancels it.
+#     only shows the overlay, which closes on its own; turning the knob cancels it.
 #
 # Set ${climate_entity} in your config. Remove this screen by dropping the file from the
 # package "files:" list.
@@ -81,7 +81,7 @@ script:
             entity_id: ${climate_entity}
             temperature: !lambda 'char b[8]; snprintf(b, sizeof(b), "%.1f", id(g_th_target)); return std::string(b);'
       - lambda: 'id(g_th_pending) = false;'
-  # Confirm overlay: fill it for the pending action (on = teal, off = red) and fade it in.
+  # Confirm overlay: fill it for the pending action (on = teal, off = red) and show it.
   - id: th_cf_show
     then:
       - script.stop: th_cf_done
@@ -102,29 +102,12 @@ script:
           else if (a.find("cool") != std::string::npos || (a.empty() && m == "cool")) t = "Turn cooling off?";
           lv_label_set_text(id(th_cf_title), t);
           lv_label_set_text(id(th_cf_hint), "Tap again to confirm");
-          lv_obj_t *o = id(th_cf);
-          lv_anim_delete(o, nullptr);
-          lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
-          lv_obj_fade_in(o, 160, 0);
-  # Fade the overlay out, then hide it (no-op if already hidden).
+          lv_obj_remove_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN);
+  # Hide the overlay (instant, no fade: fades lag on this panel).
   - id: th_cf_hide
     then:
-      - lambda: |-
-          lv_obj_t *o = id(th_cf);
-          lv_anim_delete(o, nullptr);
-          if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
-          lv_anim_t an;
-          lv_anim_init(&an);
-          lv_anim_set_var(&an, o);
-          lv_anim_set_values(&an, lv_obj_get_style_opa(o, LV_PART_MAIN), LV_OPA_TRANSP);
-          lv_anim_set_duration(&an, 200);
-          lv_anim_set_exec_cb(&an, [](void *v, int32_t x) { lv_obj_set_style_opa((lv_obj_t *) v, (lv_opa_t) x, 0); });
-          lv_anim_set_completed_cb(&an, [](lv_anim_t *) {
-            lv_obj_add_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_style_opa(id(th_cf), LV_OPA_COVER, 0);
-          });
-          lv_anim_start(&an);
-  # Second tap landed: flood the disc with the accent ("Turning off"), hold, then fade away.
+      - lambda: 'lv_obj_add_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN);'
+  # Second tap landed: flood the disc with the accent ("Turning off"), hold, then close.
   - id: th_cf_done
     mode: restart
     then:
@@ -277,7 +260,7 @@ interval:
       - if:
           condition: { lambda: 'return id(g_nav_req) && id(g_base)==7;' }
           then:
-            - lambda: 'id(g_nav_req) = false; id(g_knob_capture) = true; id(g_th_lasttap) = id(g_tap_seq); id(g_th_arm_until) = 0; lv_anim_delete(id(th_cf), nullptr); lv_obj_add_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN); lv_obj_set_style_opa(id(th_cf), LV_OPA_COVER, 0);'
+            - lambda: 'id(g_nav_req) = false; id(g_knob_capture) = true; id(g_th_lasttap) = id(g_tap_seq); id(g_th_arm_until) = 0; lv_obj_add_flag(id(th_cf), LV_OBJ_FLAG_HIDDEN);'
             - if: { condition: { lambda: 'return id(g_nav_anim)==0;' }, then: [lvgl.page.show: { id: page_thermostat, animation: move_left,   time: 250ms }] }
             - if: { condition: { lambda: 'return id(g_nav_anim)==1;' }, then: [lvgl.page.show: { id: page_thermostat, animation: move_right,  time: 250ms }] }
             - if: { condition: { lambda: 'return id(g_nav_anim)==2;' }, then: [lvgl.page.show: { id: page_thermostat, animation: move_top,    time: 250ms }] }
