@@ -383,7 +383,11 @@ microphone:
 voice_assistant:
   id: va
   microphone: i2s_microphone
-  speaker: announcement_resampling_speaker   # TTS via the announcement channel (ducks the music)
+  # TTS plays as an announcement on the player (announcement channel; music is ducked below).
+  # A media_player here (not a speaker) is what makes HA treat the device as a full satellite:
+  # it reports ANNOUNCE, so HA reads the wake word list (enables the "Wake word" pickers and
+  # routes "Wake word 2" to "Assistant 2") and can use assist_satellite.announce.
+  media_player: media_player_speaker
   micro_wake_word: mww   # exposes the models to HA (wake word pickers on the device page)
   noise_suppression_level: 2
   auto_gain: 31dBFS
@@ -396,7 +400,6 @@ voice_assistant:
   on_listening:
     - lambda: |-
         id(g_va_active) = true;
-        id(g_tts_played) = false;
         id(g_va_phase) = 1;
     - mixer_speaker.apply_ducking:
         id: media_mixing_input
@@ -410,33 +413,28 @@ voice_assistant:
     - lvgl.label.update: { id: va_text, text: "Thinking..." }
     - script.execute: ring_update
   on_tts_start:
-    - lambda: |-
-        id(g_tts_played) = true;
-        id(g_va_phase) = 3;
+    - lambda: 'id(g_va_phase) = 3;'
     - lvgl.label.update: { id: va_text, text: "Speaking..." }
     - script.execute: ring_update
-  # TTS actually stopped -> clear the flag, hide the overlay, restore music volume
-  on_tts_stream_end:
-    - lambda: 'id(g_va_active) = false;'
-    - script.execute: va_hide
-    - mixer_speaker.apply_ducking:
-        id: media_mixing_input
-        decibel_reduction: 0
-        duration: 0.5s
-    - script.execute: ring_update
+  # on_end comes when HA finishes the run, while the answer may still be playing. The assistant
+  # stays "running" until the announcement has played out (or a follow-up turn ends), so wait
+  # for that, then clear the flag, hide the overlay and restore the music volume.
   on_end:
-    # Cleanup only when there was NO TTS (command without a response); otherwise on_tts_stream_end handles it
+    - micro_wake_word.start:        # resume listening for the wake word
+    - wait_until:
+        condition:
+          not: voice_assistant.is_running
+        timeout: 120s
     - if:
         condition:
-          lambda: 'return !id(g_tts_played);'
+          not: voice_assistant.is_running
         then:
           - lambda: 'id(g_va_active) = false;'
           - script.execute: va_hide
           - mixer_speaker.apply_ducking:
               id: media_mixing_input
               decibel_reduction: 0
-              duration: 0.3s
-    - micro_wake_word.start:        # resume listening for the wake word
+              duration: 0.4s
     - script.execute: ring_update
   on_error:
     - lambda: 'id(g_va_active) = false;'
@@ -532,10 +530,6 @@ micro_wake_word:
 # Variables for swipe gestures: dx/dy relative to touch start (x_org/y_org)
 globals:
   - id: g_va_active
-    type: bool
-    restore_value: no
-    initial_value: 'false'
-  - id: g_tts_played
     type: bool
     restore_value: no
     initial_value: 'false'
