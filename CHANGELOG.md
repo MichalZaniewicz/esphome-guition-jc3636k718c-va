@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.2.16] - 2026-12-03
+
+### Fixed
+- Wake word pickers in HA were still greyed out and `wake_word_2` never fired: TTS now plays via the media player, so HA treats the device as a full satellite (pickers work, "Wake word 2" runs "Assistant 2", `assist_satellite.announce` works) (#9).
+
 ## [2.2.15] - 2026-12-02
 
 ### Changed
